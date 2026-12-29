@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 class GlassClockView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     companion object {
-        private const val TICK_MS = 20_000L
+        private const val MINUTE_MS = 60_000L
         private const val MAX_RENDER_PIXELS = 220_000
 
         /** Bits of the tuning sliders that change the refraction job. */
@@ -101,8 +101,10 @@ class GlassClockView(context: Context, attrs: AttributeSet?) : View(context, att
 
     private val tickRunnable = object : Runnable {
         override fun run() {
+            if (!isAttachedToWindow || !isShown || windowVisibility != VISIBLE) return
             invalidate()
-            mainHandler.postDelayed(this, TICK_MS)
+            // Paint at minute boundaries even after delayed frames.
+            mainHandler.postDelayed(this, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS)
         }
     }
 
@@ -120,8 +122,13 @@ class GlassClockView(context: Context, attrs: AttributeSet?) : View(context, att
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        mainHandler.postDelayed(tickRunnable, TICK_MS)
         GlassWallpapers.prefetch(context)
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        mainHandler.removeCallbacks(tickRunnable)
+        if (isVisible) tickRunnable.run()
     }
 
     override fun onDetachedFromWindow() {
